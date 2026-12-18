@@ -193,6 +193,69 @@ describe('IntersectionType', () => {
     expect(IntersectionType([CreateUserDto]).name).toBe('IntersectionCreateUserDto');
     expect((new Single() as any).email).toBe('default@example.com');
   });
+
+  test('supports the variadic NestJS 11 form IntersectionType(A, B)', () => {
+    class UserWithRoleDto extends IntersectionType(CreateUserDto, RoleDto) {}
+    expect(IntersectionType(CreateUserDto, RoleDto).name).toBe('IntersectionCreateUserDtoRoleDto');
+    // Variadic and array forms produce identical shapes and metadata
+    const variadic = new UserWithRoleDto() as any;
+    expect(variadic.email).toBe('default@example.com');
+    expect(variadic.role).toBe('user');
+    const meta: Map<string, any> = Reflect.getMetadata(SWAGGER_PROPERTY_METADATA, UserWithRoleDto);
+    expect(meta.get('email')).toMatchObject({ example: 'john@example.com' });
+    expect(meta.get('role')).toMatchObject({ enum: ['admin', 'user'] });
+  });
+
+  test('variadic form accepts three or more classes and later metadata still wins', () => {
+    class A { @ApiProperty({ example: 'a' }) shared: string = 'a'; }
+    class B { @ApiProperty({ example: 'b' }) shared: string = 'b'; }
+    class C { @ApiProperty({ example: 'c' }) extra: number = 3; }
+    class Merged extends IntersectionType(A, B, C) {}
+    expect(IntersectionType(A, B, C).name).toBe('IntersectionABC');
+    const meta: Map<string, any> = Reflect.getMetadata(SWAGGER_PROPERTY_METADATA, Merged);
+    expect(meta.get('shared')).toMatchObject({ example: 'b' });
+    expect(meta.get('extra')).toMatchObject({ example: 'c' });
+    const dto = new Merged() as any;
+    expect(dto.shared).toBe('b');
+    expect(dto.extra).toBe(3);
+  });
+
+  test('variadic form accepts a trailing options object (decorator + inheritInitializers)', () => {
+    const seen: string[] = [];
+    class Variadic extends IntersectionType(CreateUserDto, RoleDto, {
+      decorator: (_target, key) => { seen.push(String(key)); },
+    }) {}
+    expect(seen.sort()).toEqual(['age', 'email', 'password', 'role', 'tags']);
+    expect((new Variadic() as any).email).toBe('default@example.com');
+
+    class NoInit extends IntersectionType(CreateUserDto, RoleDto, { inheritInitializers: false }) {}
+    expect((new NoInit() as any).email).toBeUndefined();
+    expect((new NoInit() as any).role).toBeUndefined();
+  });
+
+  test('array form still accepts trailing options and mixed arity', () => {
+    const seen: string[] = [];
+    class ArrayOpts extends IntersectionType([CreateUserDto, RoleDto], {
+      decorator: (_target, key) => { seen.push(String(key)); },
+    }) {}
+    expect(seen.sort()).toEqual(['age', 'email', 'password', 'role', 'tags']);
+    expect(IntersectionType([CreateUserDto, RoleDto], { decorator: () => {} }).name).toBe(
+      'IntersectionCreateUserDtoRoleDto'
+    );
+
+    class SingleVariadic extends IntersectionType(CreateUserDto) {}
+    expect(IntersectionType(CreateUserDto).name).toBe('IntersectionCreateUserDto');
+    expect((new SingleVariadic() as any).email).toBe('default@example.com');
+  });
+
+  test('rejects empty or non-class arguments', () => {
+    expect(() => (IntersectionType as any)()).toThrow('expected at least one class reference');
+    expect(() => (IntersectionType as any)([])).toThrow('expected at least one class reference');
+    expect(() => (IntersectionType as any)(CreateUserDto, 'RoleDto')).toThrow('expected class references');
+    // A lone plain object is treated as an options object (no class refs left)
+    expect(() => (IntersectionType as any)({ not: 'a class' })).toThrow('expected at least one class reference');
+    expect(() => (IntersectionType as any)(CreateUserDto, { not: 'a class' }, RoleDto)).toThrow('expected class references');
+  });
 });
 
 describe('metadata helpers', () => {

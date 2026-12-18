@@ -47,7 +47,11 @@ export class LoginDto extends PickType(CreateUserDto, ['email', 'password'] as c
 export class PublicUserDto extends OmitType(CreateUserDto, ['password'] as const) {}
 
 // Merge two DTOs into one: IntersectionUserWithRoleDto
-export class UserWithRoleDto extends IntersectionType([CreateUserDto, RoleDto]) {}
+// NestJS 11-style variadic form (recommended):
+export class UserWithRoleDto extends IntersectionType(CreateUserDto, RoleDto) {}
+
+// The legacy array form keeps working too:
+export class LegacyUserWithRoleDto extends IntersectionType([CreateUserDto, RoleDto]) {}
 ```
 
 Each helper returns a real class (`Type`) that can be used with `@Body()`,
@@ -86,7 +90,10 @@ PartialType<T>(classRef: Type<T>, options?: PartialTypeOptions): MappedType<Part
 PickType<T, K extends keyof T>(classRef: Type<T>, keys: readonly K[], options?: PickTypeOptions): MappedType<Pick<T, K>>
 OmitType<T, K extends keyof T>(classRef: Type<T>, keys: readonly K[], options?: OmitTypeOptions): MappedType<Omit<T, K>>
 IntersectionType<T extends readonly Type[]>(classRefs: T, options?: IntersectionTypeOptions): MappedType<IntersectClasses<T>>
+IntersectionType<T extends Type[]>(...classRefs: [...T, IntersectionTypeOptions?]): MappedType<IntersectClasses<T>>
 ```
+
+`IntersectionType` accepts **both** the NestJS 11 variadic form (`IntersectionType(A, B)`, `IntersectionType(A, B, C)`) and the legacy array form (`IntersectionType([A, B])`). A trailing plain options object is detected automatically in either form, so `IntersectionType(A, B, { inheritInitializers: false })` and `IntersectionType([A, B], { decorator: ApiProperty })` both work. Passing no classes or a non-class argument throws a `TypeError`.
 
 Helpers:
 
