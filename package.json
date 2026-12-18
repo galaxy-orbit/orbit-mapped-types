@@ -1,6 +1,6 @@
 {
   "name": "@galaxy-stack/orbit-mapped-types",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Type-safe DTO derivation for Orbit (PartialType, PickType, OmitType, IntersectionType) with metadata inheritance for OpenAPI and transform decorators",
   "type": "module",
   "main": "./dist/index.js",
